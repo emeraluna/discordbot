@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Discord Keyword Watcher</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="../icons/icon48.png" alt="" width="22" height="22">
+      <span>Keyword Watcher</span>
+    </div>
+    <div class="head-right">
+      <span id="status" class="status" title="Monitoring status"><i></i><b>…</b></span>
+      <label class="switch" title="System notifications">
+        <input type="checkbox" id="alertsToggle"><span></span><em>Alerts</em>
+      </label>
+      <button id="openTab" class="icon-btn" title="Open in a full tab">⤢</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="links" class="active">Links <span id="linksCount" class="count"></span></button>
+    <button data-tab="saved">Saved <span id="savedCount" class="count"></span></button>
+    <button data-tab="keywords">Keywords <span id="kwCount" class="count"></span></button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+
+  <main>
+    <!-- LINKS -->
+    <section id="tab-links" class="tab active">
+      <div id="deepBanner" class="banner hidden">
+        <span><b>Deep scan is off.</b> Only channels Discord pushes live are watched, so most channels in large servers are missed.</span>
+        <button class="btn primary" id="gotoSettings">Turn on</button>
+      </div>
+      <div class="toolbar">
+        <input id="linkFilter" type="search" placeholder="Filter links…">
+        <button id="markAllRead" class="btn ghost" title="Mark all as visited">Mark all read</button>
+        <button id="clearLinks" class="btn danger" data-confirm="Clear all links?">Clear all</button>
+      </div>
+      <ul id="linkList" class="list"></ul>
+      <p id="linksEmpty" class="empty">No matches yet. Add keywords, then keep a Discord tab open.</p>
+    </section>
+
+    <!-- SAVED -->
+    <section id="tab-saved" class="tab">
+      <div class="toolbar">
+        <input id="newCollection" type="text" placeholder="New collection name">
+        <button id="addCollection" class="btn">Add collection</button>
+      </div>
+      <p id="savedMsg" class="msg"></p>
+      <div id="savedGroups"></div>
+      <p id="savedEmpty" class="empty">Nothing saved yet. Use <b>☆ Save</b> on any link to give it a name and add it to a collection.</p>
+    </section>
+
+    <!-- KEYWORDS -->
+    <section id="tab-keywords" class="tab">
+      <label class="field-label" for="kwInput">Add keywords (one per line, press Enter between them)</label>
+      <textarea id="kwInput" rows="4" placeholder="hiring&#10;freelance&#10;need help with react"></textarea>
+      <div class="row">
+        <button id="addKw" class="btn primary">Add keywords</button>
+        <span class="hint">Ctrl+Enter to add</span>
+        <span class="spacer"></span>
+        <button id="clearKw" class="btn danger" data-confirm="Delete all keywords?">Clear all</button>
+      </div>
+      <p id="kwMsg" class="msg"></p>
+      <ul id="kwList" class="chips"></ul>
+      <p id="kwEmpty" class="empty">No keywords yet.</p>
+
+      <div class="subsection">
+        <label class="field-label" for="matchMode">How keywords match</label>
+        <select id="matchMode">
+          <option value="prefix">Word start: "dev" matches "developer", not "webdev" (recommended)</option>
+          <option value="word">Whole word: "dev" matches only "dev"</option>
+          <option value="contains">Anywhere: "dev" matches "developer" and "webdev"</option>
+        </select>
+        <p class="hint">Case never matters. Use * as a wildcard, e.g. <code>*dev*</code> or <code>hir*</code>.</p>
+
+        <label class="field-label" for="testInput" style="margin-top:10px">Test a message against your keywords</label>
+        <textarea id="testInput" rows="2" placeholder="Paste a message here, e.g. &quot;Hi, I need a developer that is based in the US or Europe.&quot;"></textarea>
+        <p id="testResult" class="msg"></p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tab">
+      <div class="setting">
+        <div><b>Monitoring</b><p>Check incoming Discord messages for your keywords.</p></div>
+        <label class="switch"><input type="checkbox" id="monitorToggle"><span></span></label>
+      </div>
+      <div class="setting">
+        <div><b>System alerts</b><p>Show a desktop notification for each new match. Click it to jump to the message.</p></div>
+        <label class="switch"><input type="checkbox" id="alertsToggle2"><span></span></label>
+      </div>
+      <div class="setting">
+        <div>
+          <b>Deep scan: every channel in every server</b>
+          <p>Regularly reads every channel you can see in all your servers: text, announcement, voice and stage chat,
+            forum and media posts (titles and tags too), and threads, including channels Discord doesn't send to the browser live.</p>
+          <p class="warn-text">⚠ The extension sends its own requests to Discord on your account. This is against Discord's
+            Terms of Service and could get your account flagged or suspended. Slower speeds are safer.</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="deepToggle"><span></span></label>
+      </div>
+      <div class="setting">
+        <div><b>Keep a Discord tab open</b><p>Opens Discord in a pinned background tab whenever none is open, and stops Chrome
+          from unloading it, so monitoring keeps running whatever you are doing. You never need to look at that tab.</p></div>
+        <label class="switch"><input type="checkbox" id="keepTabToggle"><span></span></label>
+      </div>
+      <div class="setting">
+        <div><b>Scan speed</b><p>Delay between requests. Shorter catches messages sooner but is riskier. The scan always waits for Discord's own loading first, slows down while you are using Discord or on a slow connection, and pauses while you are offline.</p></div>
+        <select id="scanInterval">
+          <option value="600">Fast (0.6s)</option>
+          <option value="1000">Normal (1s)</option>
+          <option value="2000">Gentle (2s)</option>
+          <option value="4000">Slow (4s)</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div><b>Look back</b><p>When deep scan first reaches a channel or post, how far back it also checks.</p></div>
+        <select id="lookback">
+          <option value="30">30 minutes</option>
+          <option value="360">6 hours</option>
+          <option value="1440">24 hours</option>
+          <option value="4320">3 days</option>
+          <option value="10080">7 days</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div style="flex:1">
+          <b>Status</b><p id="statusText">—</p>
+          <p id="scanText"></p>
+          <p id="coverageText"></p>
+          <p id="hookText"></p>
+          <p id="statsText"></p>
+        </div>
+        <div class="stack">
+          <button class="btn ghost" id="reconnect" title="Reload the Discord tab so the extension can attach">Reconnect</button>
+          <button class="btn ghost" id="resetStats">Reset counters</button>
+          <button class="btn ghost" id="copyDiag" title="Copies a technical report (no messages, no login data)">Copy diagnostics</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div><b>Data</b><p>Delete stored data. This can't be undone.</p></div>
+        <div class="stack">
+          <button class="btn danger" id="clearLinks2" data-confirm="Clear all links?">Clear all links</button>
+          <button class="btn danger" id="clearKw2" data-confirm="Delete all keywords?">Clear all keywords</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <template id="linkTpl">
+    <li class="item link">
+      <div class="body" tabindex="0">
+        <div class="top"><span class="kws"></span><time></time></div>
+        <div class="snippet"></div>
+        <div class="meta"></div>
+      </div>
+      <div class="actions">
+        <button class="act save" title="Save with a name">☆ Save</button>
+        <button class="act del" title="Delete">✕</button>
+      </div>
+      <form class="save-form" hidden>
+        <input name="name" placeholder="Name, e.g. Important" required>
+        <input name="collection" list="collectionsList" placeholder="Collection">
+        <button class="btn primary" type="submit">Save</button>
+        <button class="btn ghost cancel" type="button">Cancel</button>
+      </form>
+    </li>
+  </template>
+  <datalist id="collectionsList"></datalist>
+
+  <script src="matcher.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
